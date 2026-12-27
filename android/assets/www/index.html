@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Zombie Remote</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="home">
+  <header>
+    <h1 class="brand"><img class="th" src="logo_thumb.png" alt=""><span>Zombie Remote</span><img class="th" src="logo_thumb.png" alt=""></h1>
+    <div class="pvm">By P.V.M.</div>
+    <div id="status"><span class="dot"></span><span id="statusText">Searching for server</span></div>
+  </header>
+  <main id="grid"></main>
+</div>
+
+<div id="remote" hidden>
+  <div class="bar">
+    <button id="back" aria-label="Back"></button>
+    <div id="remoteTitle"></div>
+    <span class="dot" id="remoteDot"></span>
+  </div>
+  <div id="remoteBody"></div>
+  <div id="shortcuts"></div>
+</div>
+
+<div id="splash">
+  <img src="logo.png" alt="">
+</div>
+<script src="app.js"></script>
+</body>
+</html>
