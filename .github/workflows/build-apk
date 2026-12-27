@@ -1,0 +1,75 @@
+name: Build Zombie Remote APK
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout código
+        uses: actions/checkout@v4
+
+      - name: Instalar JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Instalar Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          api-level: 23
+          target: android-23
+          build-tools: 33.0.0
+          cmake: 3.18.1
+
+      - name: Ver herramientas instaladas
+        run: |
+          which javac dx aapt zipalign apksigner || true
+          ls $ANDROID_HOME/build-tools/ || true
+          ls $ANDROID_HOME/platforms/ || true
+          javac -version
+
+      - name: Compilar APK (sin firmar)
+        run: |
+          ROOT="$(pwd)"
+          ANDROID_JAR="$ANDROID_HOME/platforms/android-23/android.jar"
+          BT="$ANDROID_HOME/build-tools/33.0.0"
+          OUT="$ROOT/build"
+          mkdir -p "$OUT/apk/classes"
+          cd "$ROOT/android"
+          javac -encoding UTF-8 --release 8 -Xlint:-options -cp "$ANDROID_JAR" -d "$OUT/apk/classes" src/com/pvm/zombieremote/MainActivity.java
+          "$BT/dx" --dex --output="$OUT/apk/classes.dex" "$OUT/apk/classes"
+          aapt package -f -M AndroidManifest.xml -S res -A assets -I "$ANDROID_JAR" -F "$OUT/apk/unsigned.apk"
+          (cd "$OUT/apk" && aapt add unsigned.apk classes.dex >/dev/null)
+          zipalign -f -p 4 "$OUT/apk/unsigned.apk" "$OUT/apk/aligned.apk"
+          ls -la "$OUT/apk/aligned.apk"
+
+      - name: Firmar APK
+        if: github.event_name != 'pull_request'
+        run: |
+          ROOT="$(pwd)"
+          OUT="$ROOT/build"
+          KS_FILE="$OUT/zombie.jks"
+          # Reconstruir el keystore desde el secret base64
+          echo "$KEYSTORE_B64" | base64 -d > "$KS_FILE"
+          apksigner sign --ks "$KS_FILE" --ks-pass env:KS_PASS --key-pass env:KS_PASS --ks-key-alias zombie --out "$OUT/ZombieRemote.apk" "$OUT/apk/aligned.apk"
+          apksigner verify --verbose "$OUT/ZombieRemote.apk" | head -10
+          ls -la "$OUT/ZombieRemote.apk"
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.KS_PASS }}
+
+      - name: Subir APK como artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZombieRemote.apk
+          path: build/ZombieRemote.apk
+          retention-days: 30
